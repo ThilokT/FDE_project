@@ -1,0 +1,118 @@
+{# Shared form fields for creating and editing a PO #}
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+  <div class="form-group">
+    <label for="po_number">PO Number *</label>
+    <input id="po_number" name="po_number" type="text"
+           placeholder="e.g. PO-2026-001"
+           class="{{ 'input-error' if errors.po_number else '' }}"
+           value="{{ form.po_number or '' }}">
+    {% if errors.po_number %}
+      <div class="field-error">{{ errors.po_number }}</div>
+    {% endif %}
+  </div>
+
+  <div class="form-group">
+    <label for="po_date">PO Date (DD-MM-YYYY) *</label>
+    <input id="po_date" name="po_date" type="text"
+           placeholder="e.g. 15-11-2026"
+           class="{{ 'input-error' if errors.po_date else '' }}"
+           value="{{ form.po_date or '' }}">
+    {% if errors.po_date %}
+      <div class="field-error">{{ errors.po_date }}</div>
+    {% endif %}
+  </div>
+
+  <div class="form-group">
+    <label for="vendor_name">Vendor Name *</label>
+    <input id="vendor_name" name="vendor_name" type="text"
+           placeholder="e.g. ABC Industries"
+           class="{{ 'input-error' if errors.vendor_name else '' }}"
+           value="{{ form.vendor_name or '' }}">
+    {% if errors.vendor_name %}
+      <div class="field-error">{{ errors.vendor_name }}</div>
+    {% endif %}
+  </div>
+
+  <div class="form-group">
+    <label for="document_total">PO Total (₹) *</label>
+    <input id="document_total" name="document_total" type="text"
+           placeholder="e.g. 124500.00"
+           class="{{ 'input-error' if errors.document_total else '' }}"
+           value="{{ form.document_total or '' }}">
+    {% if errors.document_total %}
+      <div class="field-error">{{ errors.document_total }}</div>
+    {% endif %}
+  </div>
+</div>
+
+<h3 style="margin-top:1rem; margin-bottom:0.5rem;">Line Items</h3>
+<table id="line-items-table">
+  <thead>
+    <tr>
+      <th style="width:14%;">SKU</th>
+      <th style="width:34%;">Description *</th>
+      <th style="width:13%;">Qty *</th>
+      <th style="width:16%;">Unit Price (₹) *</th>
+      <th style="width:16%;">Line Total (₹) *</th>
+      <th style="width:7%;"></th>
+    </tr>
+  </thead>
+  <tbody id="line-items-body">
+    {% for item in form.line_items %}
+      {% set le = lineErrors[loop.index0] if lineErrors and lineErrors[loop.index0] else {} %}
+      <tr>
+        <td>
+          <input name="sku" type="text" value="{{ item.sku or '' }}" placeholder="MC-001">
+        </td>
+        <td>
+          <input name="description" type="text" value="{{ item.description or '' }}"
+                 class="{{ 'input-error' if le.description else '' }}" placeholder="Item description">
+          {% if le.description %}<div class="field-error">{{ le.description }}</div>{% endif %}
+        </td>
+        <td>
+          <input name="quantity" type="text" value="{{ item.quantity or '' }}"
+                 class="{{ 'input-error' if le.quantity else '' }}" placeholder="100">
+          {% if le.quantity %}<div class="field-error">{{ le.quantity }}</div>{% endif %}
+        </td>
+        <td>
+          <input name="unit_price" type="text" value="{{ item.unit_price or '' }}"
+                 class="{{ 'input-error' if le.unit_price else '' }}" placeholder="120.00">
+          {% if le.unit_price %}<div class="field-error">{{ le.unit_price }}</div>{% endif %}
+        </td>
+        <td>
+          <input name="line_total" type="text" value="{{ item.line_total or '' }}"
+                 class="{{ 'input-error' if le.line_total else '' }}" placeholder="12000.00">
+          {% if le.line_total %}<div class="field-error">{{ le.line_total }}</div>{% endif %}
+        </td>
+        <td>
+          <button type="button" class="btn btn-danger" style="padding:0.25rem 0.5rem; font-size:0.8rem;"
+                  onclick="removeRow(this)">✕</button>
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<p>
+  <button type="button" class="btn btn-secondary" onclick="addRow()">+ Add Line Item</button>
+</p>
+
+<script>
+  function addRow() {
+    const tbody = document.getElementById("line-items-body");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input name="sku" type="text" placeholder="MC-001"></td>
+      <td><input name="description" type="text" placeholder="Item description"></td>
+      <td><input name="quantity" type="text" placeholder="100"></td>
+      <td><input name="unit_price" type="text" placeholder="120.00"></td>
+      <td><input name="line_total" type="text" placeholder="12000.00"></td>
+      <td><button type="button" class="btn btn-danger" style="padding:0.25rem 0.5rem; font-size:0.8rem;" onclick="removeRow(this)">✕</button></td>
+    `;
+    tbody.appendChild(tr);
+  }
+  function removeRow(btn) {
+    const tr = btn.closest("tr");
+    if (tr) tr.remove();
+  }
+</script>

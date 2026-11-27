@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}New Purchase Order — PO Tool{% endblock %}
+{% block content %}
+<p><a href="/pos">&larr; Back to Purchase Orders</a></p>
+<h1>Create Manual Purchase Order</h1>
+
+<div class="card">
+  <form method="POST" action="/pos">
+    {% include "_po_form.html" %}
+    <hr style="border:none; border-top:1px solid #eee; margin:1rem 0;">
+    <button type="submit" class="btn">Save as Draft</button>
+  </form>
+</div>
+{% endblock %}

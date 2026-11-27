@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Purchase Orders — PO Tool{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+  <h1 style="margin:0;">Purchase Orders</h1>
+  {% if user.is_creator %}
+    <a href="/pos/new" class="btn">+ New Manual PO</a>
+  {% endif %}
+</div>
+
+{% if user.is_approver %}
+  <div class="card">
+    <h2 style="font-size:1.1rem;">Approval Queue &amp; Submitted POs</h2>
+    {% if approvalQueue.length == 0 %}
+      <p style="color:#666; margin:0;">No submitted, approved, or rejected POs yet.</p>
+    {% else %}
+      <table>
+        <thead>
+          <tr>
+            <th>PO Number</th>
+            <th>Date</th>
+            <th>Vendor</th>
+            <th>Creator</th>
+            <th>Total (₹)</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for po in approvalQueue %}
+            <tr>
+              <td><strong>{{ po.po_number or '(Draft — Unfilled)' }}</strong></td>
+              <td>{{ po.po_date_display or '—' }}</td>
+              <td>{{ po.vendor_name or '—' }}</td>
+              <td>
+                {{ po.creator_username }}
+                {% if po.created_by == user.id %}
+                  <span style="font-size:0.8rem; color:#666;">(you)</span>
+                {% endif %}
+              </td>
+              <td>{{ po.document_total_display or '—' }}</td>
+              <td><span class="status status-{{ po.status }}">{{ po.status }}</span></td>
+              <td>
+                <a href="/pos/{{ po.id }}">
+                  {% if po.status == 'SUBMITTED' and po.created_by != user.id %}
+                    Review
+                  {% else %}
+                    View
+                  {% endif %}
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if user.is_creator %}
+  <div class="card">
+    <h2 style="font-size:1.1rem;">My Purchase Orders</h2>
+    {% if myPOs.length == 0 %}
+      <p style="color:#666; margin:0;">You haven't created any POs yet. Click <strong>+ New Manual PO</strong> above to create one.</p>
+    {% else %}
+      <table>
+        <thead>
+          <tr>
+            <th>PO Number</th>
+            <th>Date</th>
+            <th>Vendor</th>
+            <th>Total (₹)</th>
+            <th>Method</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for po in myPOs %}
+            <tr>
+              <td><strong>{{ po.po_number or '(Unfilled Draft)' }}</strong></td>
+              <td>{{ po.po_date_display or '—' }}</td>
+              <td>{{ po.vendor_name or '—' }}</td>
+              <td>{{ po.document_total_display or '—' }}</td>
+              <td><code>{{ po.extraction_method }}</code></td>
+              <td><span class="status status-{{ po.status }}">{{ po.status }}</span></td>
+              <td>
+                <a href="/pos/{{ po.id }}">
+                  {% if po.status == 'DRAFT' or po.status == 'REJECTED' %}
+                    Edit / Submit
+                  {% else %}
+                    View
+                  {% endif %}
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

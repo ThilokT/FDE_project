@@ -22,7 +22,7 @@ function asyncHandler(fn) {
  */
 router.get("/login", (req, res) => {
   if (req.user) {
-    return res.redirect(302, "/dashboard");
+    return res.redirect(302, "/pos");
   }
   return res.render("login.html");
 });
@@ -84,7 +84,7 @@ router.post(
         },
       });
     }
-    return res.redirect(302, "/dashboard");
+    return res.redirect(302, "/pos");
   })
 );
 
@@ -106,7 +106,7 @@ router.post("/logout", (req, res) => {
  * Will list POs once Phase 2 is built.
  */
 router.get("/dashboard", requireAuth, (req, res) => {
-  res.render("dashboard.html");
+  return res.redirect(302, "/pos");
 });
 
 /**

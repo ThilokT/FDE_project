@@ -10,8 +10,12 @@
  * unreachable we fail fast instead of hanging.
  */
 
-const { Pool } = require("pg");
+const { Pool, types } = require("pg");
 const config = require("./config");
+
+// Return PostgreSQL DATE (OID 1082) as raw "YYYY-MM-DD" ISO strings
+// instead of local JS Date objects, avoiding timezone shift bugs.
+types.setTypeParser(1082, (val) => val);
 
 const pool = new Pool({
   connectionString: config.DATABASE_URL,

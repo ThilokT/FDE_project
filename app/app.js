@@ -16,6 +16,7 @@ const config = require("./config");
 const pool = require("./db");
 const { attachCurrentUser, sendError, wantsHtml } = require("./permissions");
 const authRoutes = require("./routes/auth");
+const posRoutes = require("./routes/pos");
 
 const app = express();
 
@@ -85,12 +86,13 @@ app.get("/health", async (req, res) => {
  */
 app.get("/", (req, res) => {
   if (req.user) {
-    return res.redirect(302, "/dashboard");
+    return res.redirect(302, "/pos");
   }
   return res.render("index.html");
 });
 
 app.use(authRoutes);
+app.use(posRoutes);
 
 // ── 404 handler ──
 app.use((req, res) => {

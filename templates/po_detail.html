@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}PO {{ po.po_number or '(Draft)' }} — PO Tool{% endblock %}
+{% block content %}
+<p><a href="/pos">&larr; Back to Purchase Orders</a></p>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+  <h1 style="margin:0;">
+    PO {{ po.po_number or '(Unfilled Draft)' }}
+    <span class="status status-{{ po.status }}" style="vertical-align:middle; margin-left:0.5rem;">{{ po.status }}</span>
+  </h1>
+  <div style="font-size:0.85rem; color:#555;">
+    Created by <strong>{{ po.creator_username }}</strong> &middot;
+    Method: <code>{{ po.extraction_method }}</code> &middot;
+    Updated: {{ po.updated_at_display }}
+  </div>
+</div>
+
+{% for w in validation.warnings %}
+  <div class="flash flash-warning">{{ w }}</div>
+{% endfor %}
+
+{% if canEdit and not validation.valid %}
+  <div class="flash flash-error">
+    This PO has validation issues highlighted below. Fix and save before submitting for approval.
+  </div>
+{% endif %}
+
+{% if canEdit %}
+  <div class="card">
+    <h2 style="font-size:1.1rem;">Review &amp; Edit PO</h2>
+    {% set form = {
+      "po_number": po.po_number,
+      "po_date": po.po_date_display,
+      "vendor_name": po.vendor_name,
+      "document_total": po.document_total_display,
+      "line_items": lineItems
+    } %}
+    <form method="POST" action="/pos/{{ po.id }}">
+      {% include "_po_form.html" %}
+      <div style="margin-top:1rem;">
+        <button type="submit" class="btn">Save Changes</button>
+      </div>
+    </form>
+
+    <hr style="border:none; border-top:1px solid #eee; margin:1.2rem 0;">
+
+    <form method="POST" action="/pos/{{ po.id }}/submit">
+      <div class="form-group">
+        <label for="submit_remark">Submission Remark (optional)</label>
+        <input id="submit_remark" name="remark" type="text" placeholder="e.g. Verified against vendor quote">
+      </div>
+      <button type="submit" class="btn btn-success">
+        {% if po.status == 'REJECTED' %}Resubmit for Approval{% else %}Submit for Approval{% endif %}
+      </button>
+    </form>
+  </div>
+{% else %}
+  <div class="card">
+    <h2 style="font-size:1.1rem;">PO Details</h2>
+    <table>
+      <tbody>
+        <tr>
+          <th style="width:22%;">PO Number</th>
+          <td><strong>{{ po.po_number or '—' }}</strong></td>
+          <th style="width:22%;">PO Date</th>
+          <td>{{ po.po_date_display or '—' }}</td>
+        </tr>
+        <tr>
+          <th>Vendor</th>
+          <td>{{ po.vendor_name or '—' }}</td>
+          <th>PO Total</th>
+          <td><strong>₹{{ po.document_total_display or '—' }}</strong></td>
+        </tr>
+        {% if validation.calculatedTotal %}
+          <tr>
+            <th>Sum of Lines</th>
+            <td>₹{{ validation.calculatedTotal }}</td>
+            <th>Totals Match?</th>
+            <td>
+              {% if validation.totalsMatch %}
+                <span style="color:#155724; font-weight:600;">Yes (within ₹1)</span>
+              {% else %}
+                <span style="color:#c0392b; font-weight:600;">Mismatch</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+
+    <h3 style="margin-top:1rem; margin-bottom:0.4rem;">Line Items</h3>
+    {% if lineItems.length == 0 %}
+      <p style="color:#666;">No line items recorded.</p>
+    {% else %}
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>SKU</th>
+            <th>Description</th>
+            <th>Qty</th>
+            <th>Unit Price (₹)</th>
+            <th>Line Total (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in lineItems %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>{{ item.sku or '—' }}</td>
+              <td>{{ item.description }}</td>
+              <td>{{ item.quantity }}</td>
+              <td>{{ item.unit_price }}</td>
+              <td>{{ item.line_total }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if canDecide %}
+  <div class="card" style="border-color:#0057b7;">
+    <h2 style="font-size:1.1rem;">Finance Approval Decision</h2>
+    <div style="display:flex; gap:2rem; flex-wrap:wrap; align-items:flex-start;">
+      <form method="POST" action="/pos/{{ po.id }}/approve" style="flex:1; min-width:240px;">
+        <div class="form-group">
+          <label for="approve_remark">Approval Note (optional)</label>
+          <input id="approve_remark" name="remark" type="text" placeholder="e.g. Approved for payment">
+        </div>
+        <button type="submit" class="btn btn-success">Approve PO</button>
+      </form>
+
+      <form method="POST" action="/pos/{{ po.id }}/reject" style="flex:1; min-width:240px;">
+        <div class="form-group">
+          <label for="reject_remark">Rejection Reason (required) *</label>
+          <input id="reject_remark" name="remark" type="text" required placeholder="e.g. Unit price higher than contract">
+        </div>
+        <button type="submit" class="btn btn-danger">Reject PO</button>
+      </form>
+    </div>
+  </div>
+{% elif user.is_approver and po.created_by == user.id and po.status == 'SUBMITTED' %}
+  <div class="banner">
+    You created this PO, so you cannot approve or reject it yourself. Another Approver must review it.
+  </div>
+{% endif %}
+
+<div class="card">
+  <h2 style="font-size:1.1rem;">Action History (Append-Only)</h2>
+  {% if history.length == 0 %}
+    <p style="color:#666; margin:0;">No actions recorded yet.</p>
+  {% else %}
+    <table>
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Who</th>
+          <th>Action</th>
+          <th>Transition</th>
+          <th>Remark</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in history %}
+          <tr>
+            <td style="white-space:nowrap;">{{ h.created_at_display }}</td>
+            <td><strong>{{ h.actor_username }}</strong></td>
+            <td><strong>{{ h.action }}</strong></td>
+            <td>{{ h.from_status }} &rarr; {{ h.to_status }}</td>
+            <td>{{ h.remark or '—' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>
+{% endblock %}
