@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Error {{ status_code }}{% endblock %}
+{% block content %}
+<h1>Error {{ status_code }}</h1>
+<p>{{ message }}</p>
+{% if request_id %}
+  <p style="font-size:0.85rem;color:#888;">
+    If this keeps happening, quote reference <strong>{{ request_id }}</strong>.
+  </p>
+{% endif %}
+<a href="/" class="btn btn-secondary">Back to home</a>
+{% endblock %}
