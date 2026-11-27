@@ -4,7 +4,10 @@
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
   <h1 style="margin:0;">Purchase Orders</h1>
   {% if user.is_creator %}
-    <a href="/pos/new" class="btn">+ New Manual PO</a>
+    <div style="display:flex; gap:0.5rem;">
+      <a href="/pos/upload" class="btn">Upload PO PDF</a>
+      <a href="/pos/new" class="btn btn-secondary">+ New Manual PO</a>
+    </div>
   {% endif %}
 </div>
 

@@ -14,6 +14,7 @@
  */
 
 const express = require("express");
+const multer = require("multer");
 const {
   requireAuth,
   requireCreator,
@@ -27,12 +28,33 @@ const {
   listPOsForUser,
   getPOForUser,
   createManualPO,
+  createPOFromPdfUpload,
   updatePO,
   submitPO,
   decidePO,
 } = require("../po_service");
+const { isPdfBuffer, uploadPdf, createSignedUrl } = require("../storage");
 
 const router = express.Router();
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max
+});
+
+function parseMultipartPdf(req, res, next) {
+  upload.single("pdf")(req, res, (err) => {
+    if (!err) return next();
+    const msg =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "File too large. Maximum allowed PDF size is 5 MB."
+        : `Upload failed: ${err.message}`;
+    if (!wantsHtml(req)) {
+      return res.status(400).json({ error: msg });
+    }
+    return res.status(400).render("po_upload.html", { flash_error: msg });
+  });
+}
 
 function asyncHandler(fn) {
   return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -40,6 +62,7 @@ function asyncHandler(fn) {
 
 const FLASH_MESSAGES = {
   created: "Purchase Order saved as DRAFT.",
+  uploaded: "PDF uploaded and attached as DRAFT.",
   saved: "Changes saved.",
   submitted: "Purchase Order submitted for approval.",
   approved: "Purchase Order approved.",
@@ -82,6 +105,63 @@ router.get(
       return res.json(data);
     }
     return res.render("pos_list.html", data);
+  })
+);
+
+/**
+ * GET /pos/upload
+ * Upload PDF form (Creator only). Must be registered BEFORE /pos/:id.
+ */
+router.get("/pos/upload", requireAuth, requireCreator, (req, res) => {
+  return res.render("po_upload.html");
+});
+
+/**
+ * POST /pos/upload
+ * Accepts a PDF (<= 5 MB, magic bytes %PDF-), stores it in private Supabase
+ * Storage under <uuid>.pdf, and creates a DRAFT PO inside one transaction.
+ */
+router.post(
+  "/pos/upload",
+  requireAuth,
+  requireCreator,
+  parseMultipartPdf,
+  asyncHandler(async (req, res) => {
+    if (!req.file) {
+      const msg = "Please choose a PDF file to upload.";
+      if (!wantsHtml(req)) return res.status(400).json({ error: msg });
+      return res.status(400).render("po_upload.html", { flash_error: msg });
+    }
+
+    if (!isPdfBuffer(req.file.buffer)) {
+      const msg = "Invalid file: uploaded file is not a valid PDF.";
+      if (!wantsHtml(req)) return res.status(400).json({ error: msg });
+      return res.status(400).render("po_upload.html", { flash_error: msg });
+    }
+
+    // Phase 3 attaches the PDF with manual entry; Phase 4/5 will add PDF parsing here.
+    const parsedData = { extraction_method: "manual" };
+
+    try {
+      const po = await createPOFromPdfUpload(
+        req.user,
+        req.file.buffer,
+        parsedData,
+        uploadPdf
+      );
+      if (!wantsHtml(req)) {
+        return res.status(201).json({ ok: true, po });
+      }
+      return res.redirect(303, `/pos/${po.id}?flash=uploaded`);
+    } catch (err) {
+      if (!(err instanceof ServiceError)) throw err;
+      if (!wantsHtml(req)) {
+        return res.status(err.statusCode).json({ error: err.message });
+      }
+      return res.status(err.statusCode).render("po_upload.html", {
+        flash_error: err.message,
+      });
+    }
   })
 );
 
@@ -156,6 +236,38 @@ router.get(
         "po_detail.html",
         buildDetailContext(data, req.user, { flash_success })
       );
+    } catch (err) {
+      if (!(err instanceof ServiceError)) throw err;
+      return sendError(req, res, err.statusCode, err.message);
+    }
+  })
+);
+
+/**
+ * GET /pos/:id/pdf
+ * Issues a 5-minute signed URL for the attached PDF ONLY after passing
+ * the exact same visibility/permission checks as viewing the PO.
+ */
+router.get(
+  "/pos/:id/pdf",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    try {
+      const { po } = await getPOForUser(req.params.id, req.user);
+      if (!po.pdf_path) {
+        return sendError(
+          req,
+          res,
+          404,
+          "No PDF is attached to this Purchase Order."
+        );
+      }
+      const url = await createSignedUrl(po.pdf_path, 300);
+      const accept = req.headers.accept || "";
+      if (accept.includes("application/json") && !accept.includes("text/html")) {
+        return res.json({ signed_url: url, expires_in: 300 });
+      }
+      return res.redirect(302, url);
     } catch (err) {
       if (!(err instanceof ServiceError)) throw err;
       return sendError(req, res, err.statusCode, err.message);

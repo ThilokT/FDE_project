@@ -12,8 +12,20 @@
     Created by <strong>{{ po.creator_username }}</strong> &middot;
     Method: <code>{{ po.extraction_method }}</code> &middot;
     Updated: {{ po.updated_at_display }}
+    {% if po.pdf_path %}
+      &middot;
+      <a href="/pos/{{ po.id }}/pdf" target="_blank" rel="noopener" class="btn btn-secondary" style="padding:0.2rem 0.6rem; font-size:0.82rem; margin-left:0.3rem;">
+        Open Original PDF
+      </a>
+    {% endif %}
   </div>
 </div>
+
+{% if po.pdf_path and po.extraction_method == 'manual' and not po.po_number %}
+  <div class="banner">
+    PDF is attached. Please open the original PDF and enter the PO details below.
+  </div>
+{% endif %}
 
 {% for w in validation.warnings %}
   <div class="flash flash-warning">{{ w }}</div>

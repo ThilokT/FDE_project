@@ -56,6 +56,7 @@
     {% if user %}
       <a href="/pos">Purchase Orders</a>
       {% if user.is_creator %}
+        <a href="/pos/upload">Upload PDF</a>
         <a href="/pos/new">+ New PO</a>
       {% endif %}
     {% endif %}

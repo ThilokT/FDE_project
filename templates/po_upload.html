@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Upload PO PDF — PO Tool{% endblock %}
+{% block content %}
+<p><a href="/pos">&larr; Back to Purchase Orders</a></p>
+<h1>Upload Purchase Order PDF</h1>
+
+<div class="card" style="max-width:540px;">
+  <p style="margin-top:0; color:#555;">
+    Upload a Purchase Order PDF (maximum <strong>5 MB</strong>). The file is saved
+    to private object storage and attached to a new <strong>DRAFT</strong> PO.
+  </p>
+
+  <form method="POST" action="/pos/upload" enctype="multipart/form-data">
+    <div class="form-group">
+      <label for="pdf">Purchase Order PDF *</label>
+      <input id="pdf" name="pdf" type="file" accept="application/pdf,.pdf" required>
+    </div>
+    <button type="submit" class="btn">Upload PDF</button>
+  </form>
+</div>
+{% endblock %}

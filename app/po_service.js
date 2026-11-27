@@ -19,8 +19,13 @@
  */
 
 const Decimal = require("decimal.js");
+const { v4: uuidv4 } = require("uuid");
 const pool = require("./db");
-const { validatePO, formatDateDDMMYYYY } = require("./po_validators");
+const {
+  validatePO,
+  formatDateDDMMYYYY,
+  normalizePoNumber,
+} = require("./po_validators");
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -587,11 +592,96 @@ async function decidePO(poId, user, decision, remark = null) {
   }
 }
 
+/**
+ * Creates a DRAFT PO from an uploaded PDF inside a single transaction:
+ *   1. Insert DB row (catches duplicate po_number BEFORE touching storage)
+ *   2. Insert any parsed line items
+ *   3. Upload PDF buffer to Supabase Storage under <uuid>.pdf
+ *   4. Commit; any storage error rolls back the DB transaction
+ */
+async function createPOFromPdfUpload(user, pdfBuffer, parsedData, uploadFn) {
+  if (!user.is_creator) {
+    throw new ServiceError(403, "Forbidden: Creator role required.");
+  }
+
+  const poId = uuidv4();
+  const pdfPath = `${poId}.pdf`;
+  const extractionMethod = parsedData?.extraction_method || "manual";
+  const poNumber = parsedData?.po_number
+    ? normalizePoNumber(parsedData.po_number)
+    : null;
+  const poDate = parsedData?.po_date || null;
+  const vendorName = parsedData?.vendor_name
+    ? String(parsedData.vendor_name).trim()
+    : null;
+  const documentTotal = parsedData?.document_total || null;
+  const lineItems = Array.isArray(parsedData?.line_items)
+    ? parsedData.line_items
+    : [];
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const { rows } = await client.query(
+      `
+      INSERT INTO purchase_orders
+        (id, po_number, po_date, vendor_name, document_total, status, created_by, pdf_path, extraction_method)
+      VALUES ($1, $2, $3, $4, $5, 'DRAFT', $6, $7, $8)
+      RETURNING *
+      `,
+      [
+        poId,
+        poNumber || null,
+        poDate || null,
+        vendorName || null,
+        documentTotal || null,
+        user.id,
+        pdfPath,
+        extractionMethod,
+      ]
+    );
+
+    for (let i = 0; i < lineItems.length; i++) {
+      const item = lineItems[i];
+      await client.query(
+        `
+        INSERT INTO po_line_items
+          (po_id, line_order, sku, description, quantity, unit_price, line_total)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `,
+        [
+          poId,
+          item.line_order || i + 1,
+          item.sku || null,
+          item.description,
+          item.quantity,
+          item.unit_price,
+          item.line_total,
+        ]
+      );
+    }
+
+    await uploadFn(pdfPath, pdfBuffer);
+    await client.query("COMMIT");
+    return formatPoRow(rows[0]);
+  } catch (err) {
+    await client.query("ROLLBACK");
+    if (err.code === "23505") {
+      throw new ServiceError(409, "PO number already exists.");
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   ServiceError,
   listPOsForUser,
   getPOForUser,
   createManualPO,
+  createPOFromPdfUpload,
   updatePO,
   submitPO,
   decidePO,
