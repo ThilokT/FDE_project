@@ -3,13 +3,6 @@
  * ──────────
  * Creates and configures the Express application.
  *
- * Phase 0 provides:
- *   - GET  /health  → 200 {"status":"ok"} or 503 if DB is down
- *   - GET  /        → landing page (placeholder)
- *   - Global error handler: friendly page + request_id for user,
- *     full traceback to stdout for debugging in Render logs.
- *   - cookie-session middleware (signed cookie holding only user_id)
- *
  * Separated from server.js so tests can require the app without
  * starting the HTTP listener.
  */
@@ -21,8 +14,14 @@ const { v4: uuidv4 } = require("uuid");
 
 const config = require("./config");
 const pool = require("./db");
+const { attachCurrentUser, sendError, wantsHtml } = require("./permissions");
+const authRoutes = require("./routes/auth");
 
 const app = express();
+
+// Render (and most cloud proxies) terminate HTTPS at the load balancer and
+// forward HTTP to Node. Trusting the first proxy ensures secure cookies work.
+app.set("trust proxy", 1);
 
 // ── Template engine ──
 // Nunjucks is Jinja2 for Node.js — same {% extends %}, {% block %} syntax.
@@ -37,7 +36,7 @@ app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
 // ── Session ──
-// Signed cookie holding only user_id. No server-side session store needed.
+// Signed cookie holding only userId. No server-side session store needed.
 app.use(
   cookieSession({
     name: "session",
@@ -48,6 +47,9 @@ app.use(
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
   })
 );
+
+// Populate req.user / res.locals.user on every non-health request
+app.use(attachCurrentUser);
 
 // ── Helper: wraps async route handlers so thrown errors reach the
 //    global error handler instead of crashing the process. ──
@@ -61,27 +63,38 @@ function asyncHandler(fn) {
  * GET /health
  * Liveness + readiness probe.
  * Returns 200 if the app can reach the database, 503 otherwise.
- * Render uses this as the health-check path.
  */
-app.get(
-  "/health",
-  asyncHandler(async (req, res) => {
+app.get("/health", async (req, res) => {
+  try {
     const client = await pool.connect();
     try {
       await client.query("SELECT 1");
-      res.json({ status: "ok", db: "ok" });
+      return res.json({ status: "ok", db: "ok" });
     } finally {
       client.release();
     }
-  })
-);
+  } catch (err) {
+    console.error(`${new Date().toISOString()}  ERROR  health: database unreachable`, err.message);
+    return res.status(503).json({ status: "error", db: "unreachable" });
+  }
+});
 
 /**
  * GET /
- * Landing page — will redirect to dashboard once login is built.
+ * Redirects authenticated users to /dashboard; otherwise shows landing page.
  */
 app.get("/", (req, res) => {
-  res.render("index.html");
+  if (req.user) {
+    return res.redirect(302, "/dashboard");
+  }
+  return res.render("index.html");
+});
+
+app.use(authRoutes);
+
+// ── 404 handler ──
+app.use((req, res) => {
+  return sendError(req, res, 404, "Page not found.");
 });
 
 // ── Global error handler ──
@@ -97,19 +110,16 @@ app.use((err, req, res, _next) => {
     err
   );
 
-  // If the client asked for JSON (e.g. curl), return JSON.
-  // Otherwise return a friendly HTML error page.
-  if (req.accepts("json") && !req.accepts("html")) {
+  if (!wantsHtml(req)) {
     return res
       .status(500)
       .json({ error: "Internal server error", request_id: requestId });
   }
-  res.status(500).render("error.html", {
+  return res.status(500).render("error.html", {
     status_code: 500,
     message: "Something went wrong.",
     request_id: requestId,
   });
 });
 
-// Export both app and asyncHandler (routes in later phases will need it).
 module.exports = { app, asyncHandler };

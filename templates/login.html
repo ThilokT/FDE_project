@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Log in — PO Tool{% endblock %}
+{% block content %}
+<h1>Log in</h1>
+<p>Sign in with your Operations or Finance account.</p>
+
+<form method="POST" action="/login" style="max-width:360px;">
+  <div class="form-group">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" required autofocus
+           value="{{ username or '' }}" autocomplete="username">
+  </div>
+  <div class="form-group">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required
+           autocomplete="current-password">
+  </div>
+  <button type="submit" class="btn">Log in</button>
+</form>
+{% endblock %}

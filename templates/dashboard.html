@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — PO Tool{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<p>
+  Signed in as <strong>{{ user.username }}</strong>.
+</p>
+
+<div style="background:#fff; border:1px solid #ddd; border-radius:4px; padding:1rem; margin-bottom:1rem;">
+  <h2 style="font-size:1.05rem;">Your permissions</h2>
+  <ul style="margin:0.5rem 0 0 1.2rem; padding:0;">
+    {% if user.is_creator %}
+      <li><strong>Creator:</strong> You can upload/create POs, edit your own Draft or Rejected POs, and submit them for approval.</li>
+    {% endif %}
+    {% if user.is_approver %}
+      <li><strong>Approver:</strong> You can review submitted POs from other creators and approve or reject them with a reason.</li>
+    {% endif %}
+    {% if user.is_creator and user.is_approver %}
+      <li><strong>Note:</strong> You cannot approve or reject POs that you created yourself.</li>
+    {% endif %}
+  </ul>
+</div>
+
+<p style="color:#666;">
+  PO list, creation, and approval workflows will appear here in Phase 2.
+</p>
+{% endblock %}
