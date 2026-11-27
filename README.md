@@ -3,7 +3,7 @@
 **Name:** `<YOUR FULL NAME>`  
 **Admission Number:** `<YOUR ADMISSION NUMBER>`  
 **GitHub Repository:** `https://github.com/ThilokT/FDE_project` *(rename to `<AdmissionNumber>_mCaffeine_FDE` before submission)*  
-**Live URL:** `<YOUR_RENDER_URL>` (e.g., `https://pep-po-approval.onrender.com`)  
+**Live URL:** `https://fde-project-h6h6.onrender.com`  
 
 ---
 
