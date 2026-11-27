@@ -6,8 +6,9 @@
 
 <div class="card" style="max-width:540px;">
   <p style="margin-top:0; color:#555;">
-    Upload a Purchase Order PDF (maximum <strong>5 MB</strong>). The file is saved
-    to private object storage and attached to a new <strong>DRAFT</strong> PO.
+    Upload a Purchase Order PDF (maximum <strong>5 MB</strong>). Digital PDFs
+    have their header and line items extracted automatically for review; scanned
+    or garbled PDFs are flagged so you can enter the details manually.
   </p>
 
   <form method="POST" action="/pos/upload" enctype="multipart/form-data">

@@ -21,9 +21,9 @@
   </div>
 </div>
 
-{% if po.pdf_path and po.extraction_method == 'manual' and not po.po_number %}
+{% if po.pdf_path and po.extraction_method == 'manual' and po.status == 'DRAFT' %}
   <div class="banner">
-    PDF is attached. Please open the original PDF and enter the PO details below.
+    <strong>Can't be read automatically:</strong> This PDF has no usable text layer (it appears to be a scan or garbled text). Please open the original PDF and enter the PO details manually below.
   </div>
 {% endif %}
 

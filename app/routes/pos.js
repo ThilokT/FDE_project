@@ -34,6 +34,7 @@ const {
   decidePO,
 } = require("../po_service");
 const { isPdfBuffer, uploadPdf, createSignedUrl } = require("../storage");
+const { parsePdf } = require("../pdf_parser");
 
 const router = express.Router();
 
@@ -63,6 +64,8 @@ function asyncHandler(fn) {
 const FLASH_MESSAGES = {
   created: "Purchase Order saved as DRAFT.",
   uploaded: "PDF uploaded and attached as DRAFT.",
+  uploaded_parsed: "Digital PDF read automatically. Review the extracted fields below before submitting.",
+  uploaded_manual: "PDF uploaded and attached as DRAFT.",
   saved: "Changes saved.",
   submitted: "Purchase Order submitted for approval.",
   approved: "Purchase Order approved.",
@@ -139,8 +142,22 @@ router.post(
       return res.status(400).render("po_upload.html", { flash_error: msg });
     }
 
-    // Phase 3 attaches the PDF with manual entry; Phase 4/5 will add PDF parsing here.
-    const parsedData = { extraction_method: "manual" };
+    // Parse PDF text layer (Level 1 + Level 2) or fall back to manual if unreadable
+    let parsedData;
+    try {
+      parsedData = await parsePdf(req.file.buffer);
+    } catch (parseErr) {
+      // If pdfjs fails to decode a corrupt/encrypted PDF, fall back safely to manual DRAFT
+      console.warn(
+        `${new Date().toISOString()}  WARN  PDF parse failed, falling back to manual:`,
+        parseErr.message
+      );
+      parsedData = {
+        readable: false,
+        extraction_method: "manual",
+        line_items: [],
+      };
+    }
 
     try {
       const po = await createPOFromPdfUpload(
@@ -149,10 +166,15 @@ router.post(
         parsedData,
         uploadPdf
       );
+      const flashKey = parsedData.readable ? "uploaded_parsed" : "uploaded_manual";
       if (!wantsHtml(req)) {
-        return res.status(201).json({ ok: true, po });
+        return res.status(201).json({
+          ok: true,
+          readable: parsedData.readable,
+          po,
+        });
       }
-      return res.redirect(303, `/pos/${po.id}?flash=uploaded`);
+      return res.redirect(303, `/pos/${po.id}?flash=${flashKey}`);
     } catch (err) {
       if (!(err instanceof ServiceError)) throw err;
       if (!wantsHtml(req)) {
